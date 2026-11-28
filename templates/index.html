@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculus in Motion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
+  <script src="/static/three.min.js?v=160" defer></script>
+  <script src="/static/app.js?v=5" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="shell">
+    <aside class="rail">
+      <div class="rail-top">
+        <p class="wordmark">Calculus <br /><em>in Motion</em></p>
+        <p class="rail-note">Four ideas from the course, each running as a small machine.</p>
+        <nav aria-label="Chapters">
+          <div class="chapters" role="tablist" aria-orientation="vertical">
+            <button type="button" role="tab" id="nav-continuity" aria-selected="true" aria-controls="scene-continuity" class="chapter" data-scene="continuity">
+              <span class="ch-num">1</span>
+              <span class="ch-text"><strong>Continuity</strong><small>A water tank valve</small></span>
+            </button>
+            <button type="button" role="tab" id="nav-limits" aria-selected="false" aria-controls="scene-limits" class="chapter" data-scene="limits">
+              <span class="ch-num">2</span>
+              <span class="ch-text"><strong>Limits</strong><small>Speed cameras and radar</small></span>
+            </button>
+            <button type="button" role="tab" id="nav-derivatives" aria-selected="false" aria-controls="scene-derivatives" class="chapter" data-scene="derivatives">
+              <span class="ch-num">3</span>
+              <span class="ch-text"><strong>Derivatives</strong><small>A self-driving car</small></span>
+            </button>
+            <button type="button" role="tab" id="nav-integration" aria-selected="false" aria-controls="scene-integration" class="chapter" data-scene="integration">
+              <span class="ch-num">4</span>
+              <span class="ch-text"><strong>Integration</strong><small>Odometer versus GPS</small></span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="rail-tools">
+        <button id="exportGraphsBtn" type="button" class="btn btn-quiet">Export 4 report graphs</button>
+        <button id="themeToggle" type="button" class="btn btn-quiet" aria-pressed="false"><span id="themeLabel">Switch to dark</span></button>
+        <p class="engine" id="engineStatus" data-state="wait"><span class="dot" aria-hidden="true"></span><span id="engineText">Connecting to Python</span></p>
+      </div>
+    </aside>
+
+    <main id="main-content">
+      <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+      <!-- ============ 1. CONTINUITY ============ -->
+      <section id="scene-continuity" class="scene" role="tabpanel" aria-labelledby="nav-continuity">
+        <header class="scene-head">
+          <div class="scene-copy">
+            <h1>A tank, a valve, and one question about <em>minute four</em></h1>
+            <p>A treatment plant fills a tank for eight minutes. At minute 4 the inflow changes. Does the water level stay one unbroken curve, and what does it mean when it does not?</p>
+          </div>
+          <figure class="chapter-fig">
+            <img src="/static/images/ch1_water_tank.jpg" width="640" height="360" fetchpriority="high" alt="Industrial stainless steel water tank with overhead control valve, brass pressure gauge, and blue sight-glass level tube" />
+            <figcaption><span>Fig. 1.1</span> Industrial water tank with inflow valve, sight tube, and pressure gauge.</figcaption>
+          </figure>
+        </header>
+
+        <div class="split">
+          <div class="stage-wrap">
+            <div class="stage"><canvas id="tankCanvas" aria-label="Animated water tank next to a graph of its volume over time"></canvas></div>
+            <div class="controls">
+              <div class="seg" role="group" aria-label="Valve behaviour">
+                <button type="button" class="seg-btn active" data-tank-mode="continuous" aria-pressed="true">Smooth valve</button>
+                <button type="button" class="seg-btn" data-tank-mode="jump" aria-pressed="false">Pipe surge</button>
+                <button type="button" class="seg-btn" data-tank-mode="removable" aria-pressed="false">Sensor glitch</button>
+              </div>
+              <p id="tankModeNote" class="mode-note"></p>
+            <div class="control-row">
+              <button id="tankPlayBtn" type="button" class="btn btn-solid">Fill the tank</button>
+              <button id="tankProbeBtn" type="button" class="btn">Replay test at t = 4</button>
+              <label class="slider"><span>Time <output id="tankTimeLabel">3.20 min</output></span>
+                <input id="tankTimeSlider" type="range" min="0" max="8" step="0.02" value="3.2" />
+              </label>
+            </div>
+            </div>
+          </div>
+
+          <aside class="reading">
+            <h2>The continuity test at t = 4</h2>
+            <ol class="checks" id="contChecks">
+              <li><strong>Walk toward t = 4 from the left</strong><output>Not run yet</output></li>
+              <li><strong>Walk toward t = 4 from the right</strong><output>Not run yet</output></li>
+              <li><strong>Do the two sides meet?</strong><output>Not run yet</output></li>
+              <li><strong>Is V(4) that same value?</strong><output>Not run yet</output></li>
+            </ol>
+            <p id="contVerdict" class="verdict">Running the continuity check at t = 4...</p>
+            <p id="contExplanation" class="note"></p>
+          </aside>
+        </div>
+
+        <details class="code" open>
+          <summary>The Python behind this chapter</summary>
+          <pre><code>def analyze_continuity(mode, t_probe):
+    eps = 1e-5
+    lhl = tank_volume(t_probe - eps, mode)     # approach from the left
+    rhl = tank_volume(t_probe + eps, mode)     # approach from the right
+    val = tank_volume(t_probe, mode)           # the actual reading
+    limit_exists  = abs(lhl - rhl) &lt; 1e-2
+    is_continuous = limit_exists and abs(lhl - val) &lt; 1e-2</code></pre>
+        </details>
+      </section>
+
+      <!-- ============ 2. LIMITS ============ -->
+      <section id="scene-limits" class="scene" role="tabpanel" aria-labelledby="nav-limits" hidden>
+        <header class="scene-head">
+          <div class="scene-copy">
+            <h1>Two speed cameras, <em>one radar</em>, and the gap between them</h1>
+            <p>A car passes Gate A at time t₀ and Gate B Δt seconds later. Two cameras can only report the average speed between them. Close the gap and the average becomes the true speed at a single instant.</p>
+          </div>
+          <figure class="chapter-fig">
+            <img src="/static/images/ch2_speed_radar.jpg" width="640" height="360" loading="lazy" alt="Cobalt blue sedan driving along a straight asphalt highway toward two overhead steel speed-camera gantries" />
+            <figcaption><span>Fig. 2.1</span> Highway average-speed gantries spaced along a straight expressway.</figcaption>
+          </figure>
+        </header>
+
+        <div class="stage-wrap">
+          <div class="stage"><canvas id="radarCanvas" aria-label="A car passing two speed camera gates with a dual needle speedometer"></canvas></div>
+          <div class="controls">
+            <div class="control-row">
+              <button id="shrinkBtn" type="button" class="btn btn-solid">Close the gap</button>
+              <button id="resetGapBtn" type="button" class="btn">Reset gap</button>
+              <label class="slider"><span>Gap Δt <output id="radarDtVal">2.00 s</output></span>
+                <input id="radarDtSlider" type="range" min="0.01" max="3" step="0.01" value="2" />
+              </label>
+              <label class="slider"><span>Gate A at t₀ <output id="radarT0Val">4.00 s</output></span>
+                <input id="radarT0Slider" type="range" min="0.5" max="6.5" step="0.25" value="4" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="split split-even">
+          <div class="stage-wrap">
+            <div class="stage"><canvas id="limitCanvas" aria-label="Secant line rotating into the tangent line on the position curve"></canvas></div>
+          </div>
+          <aside class="reading">
+            <h2>What the cameras report</h2>
+            <dl class="readouts">
+              <div><dt>Average of the two cameras</dt><dd id="radar-avg" class="a">0 km/h</dd></div>
+              <div><dt>True speed at Gate A</dt><dd id="radar-exact" class="v">0 km/h</dd></div>
+              <div><dt>Error</dt><dd id="radar-err">0 km/h</dd></div>
+            </dl>
+            <ol class="steps" id="radarSteps">
+              <li>Wide gap. The cameras only know distance divided by time.</li>
+              <li>Narrower gap. The average starts to look like the true speed.</li>
+              <li>Gap near zero. The average is the true speed. That limit is the derivative.</li>
+            </ol>
+            <div class="table-scroll">
+              <table class="data-table">
+                <caption>Python's convergence table</caption>
+                <thead><tr><th>Δt (s)</th><th>Average (km/h)</th><th>Error (m/s)</th></tr></thead>
+                <tbody id="limitTableBody"></tbody>
+              </table>
+            </div>
+          </aside>
+        </div>
+
+        <details class="code">
+          <summary>The Python behind this chapter</summary>
+          <pre><code>for dt in [3.0, 2.0, 1.0, 0.5, 0.1, 0.01, 0.001, 0.0001, 0.00001]:
+    avg_v = (position(t0 + dt, a, b, c, d) - s0) / dt     # slope of the secant
+    error = abs(avg_v - exact_v)                           # exact_v = velocity(t0, a, b, c)</code></pre>
+        </details>
+      </section>
+
+      <!-- ============ 3. DERIVATIVES ============ -->
+      <section id="scene-derivatives" class="scene" role="tabpanel" aria-labelledby="nav-derivatives" hidden>
+        <header class="scene-head">
+          <div class="scene-copy">
+            <h1>A car that knows how fast it is going and <em>when it is braking</em></h1>
+            <p>The controller reads position over time, takes the first derivative for velocity and the second for acceleration. Brake lights, gear and full stops all come from the signs of those two numbers.</p>
+          </div>
+          <figure class="chapter-fig">
+            <img src="/static/images/ch3_autonomous_car.jpg" width="640" height="360" loading="lazy" alt="Blue electric test sedan braking smoothly on a proving-ground track with illuminated red tail lights" />
+            <figcaption><span>Fig. 3.1</span> Test sedan decelerating on a straight track as brake lights engage (v&middot;a &lt; 0).</figcaption>
+          </figure>
+        </header>
+
+        <div class="stage-wrap">
+          <div class="stage three" id="threeContainer"><canvas id="fallbackCanvas" hidden aria-label="Car position on a road"></canvas></div>
+          <div class="dash" aria-label="Car dashboard">
+            <div class="dash-main"><span>Speed</span><output id="dash-speed">0 km/h</output></div>
+            <div><span>Velocity v(t)</span><output id="dash-v" class="v">0 m/s</output></div>
+            <div><span>Acceleration a(t)</span><output id="dash-a" class="a">0 m/s²</output></div>
+            <div><span>Brake lights</span><output id="dash-brake">Off</output></div>
+            <div><span>Gear</span><output id="dash-gear">Drive</output></div>
+          </div>
+          <div class="controls">
+            <div class="seg" role="group" aria-label="Driving manoeuvre">
+              <button type="button" class="seg-btn active" data-preset="city" aria-pressed="true">Stop and reverse</button>
+              <button type="button" class="seg-btn" data-preset="launch" aria-pressed="false">Launch</button>
+              <button type="button" class="seg-btn" data-preset="brake" aria-pressed="false">Hard brake</button>
+            </div>
+            <div class="control-row">
+              <button id="playPauseBtn" type="button" class="btn btn-solid">Drive</button>
+              <button id="resetTimeBtn" type="button" class="btn">Back to start</button>
+              <button type="button" class="btn jump-btn" data-jump="peak">Go to top speed</button>
+              <button type="button" class="btn jump-btn" data-jump="stop">Go to full stop</button>
+              <label class="slider"><span>Time <output id="scrubberValue">2.00 s</output></span>
+                <input id="timeScrubber" type="range" min="0" max="8" step="0.02" value="2" />
+              </label>
+            </div>
+            <details class="model-edit">
+              <summary>Change the motion model</summary>
+              <form id="modelForm" class="model-form" novalidate>
+                <label>a (t³)<input id="input-a" type="number" step="0.1" value="-0.5" required /></label>
+                <label>b (t²)<input id="input-b" type="number" step="0.5" value="4.5" required /></label>
+                <label>c (t)<input id="input-c" type="number" step="0.5" value="0" required /></label>
+                <label>d (start, m)<input id="input-d" type="number" step="1" value="0" required /></label>
+                <label>Start t₁ (s)<input id="input-t1" type="number" step="0.5" min="0" value="0" required /></label>
+                <label>End t₂ (s)<input id="input-t2" type="number" step="0.5" min="0.5" value="8" required /></label>
+                <button type="submit" class="btn btn-solid">Compute in Python</button>
+                <button id="resetModelBtn" type="button" class="btn">Reset</button>
+              </form>
+            </details>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="stage-wrap">
+            <div class="stage"><canvas id="motionCanvas" aria-label="Position, velocity and acceleration graphs with tangent lines"></canvas></div>
+            <p class="hint">Drag across the graphs to move the car. The green line on s(t) has slope v. The orange line on v(t) has slope a.</p>
+          </div>
+          <aside class="reading">
+            <h2>Reading the signs</h2>
+            <dl class="formulas">
+              <div><dt>s(t)</dt><dd id="eq-s" class="s">-0.5t³ + 4.5t²</dd></div>
+              <div><dt>v(t) = s′(t)</dt><dd id="eq-v" class="v">-1.5t² + 9t</dd></div>
+              <div><dt>a(t) = v′(t)</dt><dd id="eq-a" class="a">-3t + 9</dd></div>
+            </dl>
+            <p class="note">v and a with the same sign: speeding up. Opposite signs: braking. v = 0: the car has stopped. a = 0: top speed.</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Interval (s)</th><th>v</th><th>a</th><th>What the car does</th></tr></thead>
+                <tbody id="phasesTableBody"></tbody>
+              </table>
+            </div>
+          </aside>
+        </div>
+
+        <details class="code">
+          <summary>The Python behind this chapter</summary>
+          <pre><code>def velocity(t, a, b, c):      return 3*a*t**2 + 2*b*t + c
+def acceleration(t, a, b):     return 6*a*t + 2*b
+
+def numerical_derivative(f, t, h=1e-5):
+    return (f(t + h) - f(t - h)) / (2 * h)     # checks the formulas above
+
+braking = velocity(t, a, b, c) * acceleration(t, a, b) &lt; 0</code></pre>
+        </details>
+      </section>
+
+      <!-- ============ 4. INTEGRATION ============ -->
+      <section id="scene-integration" class="scene" role="tabpanel" aria-labelledby="nav-integration" hidden>
+        <header class="scene-head">
+          <div class="scene-copy">
+            <h1>The odometer and the GPS disagree, and <em>both are right</em></h1>
+            <p>A delivery van drives out to a customer, then backs up toward the depot. GPS reports how far it ended up from the start, the integral of velocity. The odometer counts every metre driven, the integral of speed.</p>
+          </div>
+          <figure class="chapter-fig">
+            <img src="/static/images/ch4_delivery_route.jpg" width="640" height="360" loading="lazy" alt="Forest-green delivery van making a return turn on a straight street between a brick depot and a concrete drop-off bay" />
+            <figcaption><span>Fig. 4.1</span> Delivery van turning back toward the depot: odometer rises while GPS displacement shrinks.</figcaption>
+          </figure>
+        </header>
+
+        <div class="stage-wrap">
+          <div class="stage"><canvas id="routeCanvas" aria-label="Delivery van route with trail showing forward and reverse travel"></canvas></div>
+          <div class="counters" aria-label="Distance counters">
+            <div><span>GPS displacement, ∫ v dt</span><output id="cnt-disp" class="s">0.0 m</output></div>
+            <div><span>Odometer distance, ∫ |v| dt</span><output id="cnt-dist" class="v">0.0 m</output></div>
+          </div>
+          <div class="controls">
+            <div class="control-row">
+              <button id="driveBtn" type="button" class="btn btn-solid">Drive the route</button>
+              <button id="refineBtn" type="button" class="btn">Refine the slices</button>
+              <label class="slider"><span>Slices n <output id="slicesVal">100</output></span>
+                <input id="slicesSlider" type="range" min="4" max="500" step="2" value="100" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="stage-wrap">
+            <div class="stage"><canvas id="areaCanvas" aria-label="Signed area under velocity and unsigned area under speed, built from slices"></canvas></div>
+            <p class="hint">Each thin bar is one GPS reading. Add more bars and the total stops changing.</p>
+          </div>
+          <aside class="reading">
+            <h2>Exact versus numerical</h2>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th></th><th>Exact</th><th>Trapezoid</th><th>Error</th></tr></thead>
+                <tbody id="integTableBody"></tbody>
+              </table>
+            </div>
+            <h2 class="sub">Trip segments</h2>
+            <ul class="segments" id="segmentsBreakdown"></ul>
+          </aside>
+        </div>
+
+        <details class="code">
+          <summary>The Python behind this chapter</summary>
+          <pre><code>def analytical_displacement(t1, t2, a, b, c, d):
+    return position(t2, a, b, c, d) - position(t1, a, b, c, d)    # Fundamental Theorem
+
+def trapezoidal_integral(func, t1, t2, n=100):
+    dt = (t2 - t1) / n
+    total = 0.5 * (func(t1) + func(t2))
+    for i in range(1, n):
+        total += func(t1 + i * dt)
+    return total * dt</code></pre>
+        </details>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
